@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slidereg"
+version = "0.3.0"
+description = "Nucleus-level registration of Xenium, CODEX and H&E whole-slide images and the final registered SpatialData export"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "itk-elastix>=0.25",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "scikit-image>=0.22",
+    "tifffile>=2024.1",
+    "imagecodecs",
+    "zarr>=3.0",
+    "pandas>=2.0",
+    "pyarrow",
+    "shapely>=2.0",
+    "geopandas>=0.14",
+    "pyyaml",
+    "simpleitk>=2.3",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "h5py"]
+# export-final (mask-derived pixel-edge polygons need rasterio.features.shapes)
+final = ["spatialdata>=0.4", "anndata", "scanpy", "h5py", "rasterio>=1.3", "markdown"]
+
+[project.scripts]
+slidereg = "slidereg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore:builtin type.*has no __module__ attribute",
+                  "ignore:Could not determine RMS error:UserWarning",  # phase correlation on tiny synthetic images
+                  "ignore:Data has no positive values:UserWarning"]

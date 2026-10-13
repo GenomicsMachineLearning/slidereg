@@ -1,0 +1,83 @@
+"""CODEX nucleus-level B-splines: the coarse (100 um) and the fine (30 um) B-spline on top of the DAPI-vs-DAPI affine.
+
+Each stage fits a smooth B-spline to the residual vector of every Xenium nucleus (template matching of the nucleus' DAPI in
+the CODEX DAPI under the preceding transform; ``nucleusreg.refine_stage2``) and checks it on held-out nuclei. Called by
+``register-nuclei`` for a CODEX target; ``out/stage2`` is the input of ``export-final``. Nothing of the Xenium run is modified.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .parallel import resolve_workers
+
+log = logging.getLogger("slidereg")
+
+# Coarse B-spline: broad, smooth, regional residual field on the affine (100 um control spacing).
+CODEX_STAGE1 = dict(spacing_um=100.0, lam=1.0, search_um=8.0, score_floor=0.5, clip_um=7.0, max_correction_um=8.0,
+                    n_heldout=60_000, k_folds=3, exclusion_um=8.0, max_correction_p99_um=8.0)
+# Fine B-spline: small and smooth on purpose (30 um control spacing, residuals above ``clip_um`` are not trusted).
+CODEX_RESIDUAL = dict(spacing_um=30.0, lam=1.0, search_um=8.0, score_floor=0.5, clip_um=7.0, max_correction_um=8.0,
+                      n_heldout=60_000, k_folds=3, exclusion_um=8.0, max_correction_p99_um=8.0)
+
+
+def save_residual_field(res_prev, res_next, path):
+    """The residual field alone: ``res_next``'s displacement minus ``res_prev``'s (um, on ``res_next``'s node grid)."""
+    f1 = res_next.field
+    f0 = res_prev.field.resampled(f1.spacing_um)
+    np.savez_compressed(path, dx=(f1.dx - f0.dx).astype(np.float32), dy=(f1.dy - f0.dy).astype(np.float32),
+                        spacing_um=f1.spacing_um, origin_um=np.asarray(f1.origin_um),
+                        note="residual displacement (fixed-frame um) added to the preceding transform: T'(p) = T(p) + r(p)")
+    return float(np.hypot(f1.dx - f0.dx, f1.dy - f0.dy).max())
+
+
+def stage_qc_row(rep, name):
+    """The QC of one residual stage in one dict (before = preceding transform, after = this stage; held-out nuclei)."""
+    h = rep["heldout"]
+    row = dict(stage=name, spacing_um=rep["params"]["spacing_um"], n_nuclei=rep["n_nuclei"], frac_reliable_matches=rep["frac_reliable"],
+               added_displacement_um=rep["deformation"]["corr_um"], jacobian=rep["deformation"]["jac_stage2"],
+               jacobian_before=rep["deformation"]["jac_stage1"], verdict=rep["verdict"], timings=rep["timings"])
+    for k in ("all", "good_tiles", "bad_tiles"):
+        if k in h:
+            row[k] = dict(before=h[k]["stage1"], after=h[k]["stage2"])
+    return row
+
+
+def register_codex_two_stage(xenium_dir, codex_path, base_dir, out_dir, fixed_kind=None, moving_kind=None,
+                             fixed_pixel_size_um=None, moving_pixel_size_um=None, workers=None, p1=None, p2=None, stage2=True):
+    """affine (``base_dir``) -> coarse B-spline (``out_dir/stage1``) -> fine B-spline (``out_dir/stage2``, vectors recomputed
+    after the coarse one). Every stage is a separate residual on the preceding transform: its dir holds the composed transform
+    (``transform``), the residual field alone (``residual_field.npz``), the nucleus vectors, the held-out QC and the report.
+    Writes ``out_dir/codex_two_stage.json``; masks and protein aggregates are made by ``export-final``."""
+    from .nucleusreg import refine_stage2
+    from .presets import get_preset
+    from .register import load_result
+
+    p1 = dict(CODEX_STAGE1, **(p1 or {}))
+    p2 = dict(CODEX_RESIDUAL, **(p2 or {}))
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    nw = resolve_workers(workers)
+    pre = get_preset("dapi_affine")
+    T = {}
+    prev = load_result(base_dir)
+    stages = {}
+    for name, par in [("stage1", p1)] + ([("stage2", p2)] if stage2 else []):
+        sd = out / name
+        t0 = time.time()
+        if (sd / "stage2.json").exists():
+            res, rep = load_result(sd), json.loads((sd / "stage2.json").read_text())
+        else:
+            res, rep = refine_stage2(prev, xenium_dir, codex_path, pre.fixed_channel, pre.moving_channel, sd, fixed_kind,
+                                     moving_kind, fixed_pixel_size_um, moving_pixel_size_um, p2=par, workers=nw)
+        T[name + "_s"] = time.time() - t0
+        T[name + "_max_added_um"] = save_residual_field(prev, res, sd / "residual_field.npz")
+        stages[name] = stage_qc_row(rep, name)
+        prev = res
+    rep = dict(final_transform=name, stages=stages, timings=T)
+    (out / "codex_two_stage.json").write_text(json.dumps(rep, indent=1, default=float))
+    return rep

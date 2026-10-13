@@ -1,0 +1,213 @@
+# CLI reference
+
+Generated from `slidereg <command> -h`. One workflow for H&E and CODEX: `register-nuclei` (affine -> coarse B-spline -> fine
+B-spline) -> `export-final` (cell refinement and export), see [workflow.md](workflow.md). `qc-images`, `unpack` and `presets` are tools.
+`--workers N` sets the thread count (default: the scheduler allocation, else all visible cores). `-v` before the command gives debug logging.
+
+## `slidereg register-nuclei`
+
+```
+usage: slidereg register-nuclei [-h] [--workers N] --fixed FIXED
+                                [--fixed-kind {xenium,qptiff,tiff}]
+                                [--fixed-channel FIXED_CHANNEL]
+                                [--fixed-px-um FIXED_PX_UM] --moving MOVING
+                                [--moving-kind {xenium,qptiff,tiff}]
+                                [--moving-channel MOVING_CHANNEL]
+                                [--moving-px-um MOVING_PX_UM] --out OUT
+                                [--geojson GEOJSON] [--no-crop]
+                                [--modality {he,codex}]
+                                [--affine-dir AFFINE_DIR]
+                                [--cache-dir CACHE_DIR]
+                                [--anchor-um ANCHOR_UM] [--patch-um PATCH_UM]
+                                [--ncc-floor NCC_FLOOR]
+                                [--holdout-frac HOLDOUT_FRAC]
+                                [--k-folds K_FOLDS] [--refit-all]
+                                [--qc-max-nuclei QC_MAX_NUCLEI]
+                                [--no-matcher-diagnostic] [--no-stage2]
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --fixed FIXED         fixed image: Xenium output dir, .qptiff, or any
+                        TIFF/OME-TIFF/SVS
+  --fixed-kind {xenium,qptiff,tiff}
+                        override the kind inferred from the path
+  --fixed-channel FIXED_CHANNEL
+                        channel name/index, or hematoxylin|gray_inv|gray for
+                        RGB (default: the preset's)
+  --fixed-px-um FIXED_PX_UM
+                        pixel size (um/px) when the file has none (most H&E
+                        TIFFs)
+  --moving MOVING       moving image: Xenium output dir, .qptiff, or any
+                        TIFF/OME-TIFF/SVS
+  --moving-kind {xenium,qptiff,tiff}
+                        override the kind inferred from the path
+  --moving-channel MOVING_CHANNEL
+                        channel name/index, or hematoxylin|gray_inv|gray for
+                        RGB (default: the preset's)
+  --moving-px-um MOVING_PX_UM
+                        pixel size (um/px) when the file has none (most H&E
+                        TIFFs)
+  --out OUT             output dir (usable as --transform by every command)
+  --geojson GEOJSON     sample polygons: affine per sample, then stitched
+                        (optional)
+  --no-crop             ignore --geojson: the whole slide is one sample
+  --modality {he,codex}
+                        default: H&E for a colour target, CODEX (DAPI vs DAPI)
+                        for a fluorescence target
+  --affine-dir AFFINE_DIR
+                        reuse the output dir of an earlier affine stage
+  --cache-dir CACHE_DIR
+  --anchor-um ANCHOR_UM
+                        one cell-centred patch per square of this size
+  --patch-um PATCH_UM
+  --ncc-floor NCC_FLOOR
+                        reliability: NCC after the measured shift
+  --holdout-frac HOLDOUT_FRAC
+                        fraction of 120 um blocks never used for fitting
+  --k-folds K_FOLDS
+  --refit-all           deliver a fit that also uses the permanent holdout
+  --qc-max-nuclei QC_MAX_NUCLEI
+  --no-matcher-diagnostic
+  --no-stage2           skip the frozen 20 um B-spline refinement fitted to
+                        the per-nucleus residual vectors (default: run it;
+                        OUT/stage2/transform is the transform for export-
+                        final)
+```
+
+## `slidereg export-final`
+
+```
+usage: slidereg export-final [-h] [--workers N] --xenium XENIUM --target
+                             TARGET [--target-kind {xenium,qptiff,tiff}]
+                             [--target-px-um TARGET_PX_UM] --stage2 STAGE2
+                             [--anchor ANCHOR] [--canonical CANONICAL] --out
+                             OUT [--slide SLIDE] [--r-gap-um R_GAP_UM]
+                             [--r-allow-um R_ALLOW_UM]
+                             [--null-ratio-min NULL_RATIO_MIN]
+                             [--area-flag AREA_FLAG]
+                             [--contrast-fail-quantile CONTRAST_FAIL_QUANTILE]
+                             [--samples-geojson SAMPLES_GEOJSON]
+                             [--in-px-um IN_PX_UM] [--margin-um MARGIN_UM]
+                             [--no-archive]
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --xenium XENIUM       Xenium output dir
+  --target TARGET       the target image (H&E or CODEX qptiff), stored
+                        unchanged
+  --target-kind {xenium,qptiff,tiff}
+  --target-px-um TARGET_PX_UM
+                        target pixel size when the file has none (H&E)
+  --stage2 STAGE2       dir of the stored tissue transform (base -> stage 1 ->
+                        stage 2)
+  --anchor ANCHOR       cell_anchor output made on that transform (default:
+                        run it into OUT/cell_anchor)
+  --canonical CANONICAL
+                        existing canonical Xenium masks dir (default: built
+                        into OUT/work/canonical)
+  --out OUT
+  --slide SLIDE         name of the zarr: OUT/<slide>.zarr
+  --r-gap-um R_GAP_UM
+  --r-allow-um R_ALLOW_UM
+  --null-ratio-min NULL_RATIO_MIN
+  --area-flag AREA_FLAG
+                        flag |final / stage-2 area - 1| above this
+  --contrast-fail-quantile CONTRAST_FAIL_QUANTILE
+                        cells whose final nucleus-outline contrast is in this
+                        lowest fraction of all cells fail QC
+  --samples-geojson SAMPLES_GEOJSON
+                        sample polygons: one <slide>__<sample>.zarr.tar.gz per
+                        polygon
+  --in-px-um IN_PX_UM   um per unit of the polygon coordinates (Xenium px)
+  --margin-um MARGIN_UM
+                        margin around each sample polygon (target um)
+  --no-archive          keep the whole-slide zarr as a directory
+```
+
+## `slidereg qc-images`
+
+```
+usage: slidereg qc-images [-h] [--workers N] --fixed FIXED
+                          [--fixed-kind {xenium,qptiff,tiff}]
+                          [--fixed-channel FIXED_CHANNEL]
+                          [--fixed-px-um FIXED_PX_UM] --moving MOVING
+                          [--moving-kind {xenium,qptiff,tiff}]
+                          [--moving-channel MOVING_CHANNEL]
+                          [--moving-px-um MOVING_PX_UM] --transform TRANSFORM
+                          --geojson GEOJSON --out-dir OUT_DIR
+                          [--size-um SIZE_UM]
+                          [--n-outline-panels N_OUTLINE_PANELS] [--n-qc N_QC]
+                          [--cases [CASES ...]] [--in-px-um IN_PX_UM]
+                          [--seed SEED]
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --fixed FIXED         fixed image: Xenium output dir, .qptiff, or any
+                        TIFF/OME-TIFF/SVS
+  --fixed-kind {xenium,qptiff,tiff}
+                        override the kind inferred from the path
+  --fixed-channel FIXED_CHANNEL
+                        channel name/index, or hematoxylin|gray_inv|gray for
+                        RGB (default: the preset's)
+  --fixed-px-um FIXED_PX_UM
+                        pixel size (um/px) when the file has none (most H&E
+                        TIFFs)
+  --moving MOVING       moving image: Xenium output dir, .qptiff, or any
+                        TIFF/OME-TIFF/SVS
+  --moving-kind {xenium,qptiff,tiff}
+                        override the kind inferred from the path
+  --moving-channel MOVING_CHANNEL
+                        channel name/index, or hematoxylin|gray_inv|gray for
+                        RGB (default: the preset's)
+  --moving-px-um MOVING_PX_UM
+                        pixel size (um/px) when the file has none (most H&E
+                        TIFFs)
+  --transform TRANSFORM
+  --geojson GEOJSON     sample polygons (one overlay per polygon)
+  --out-dir OUT_DIR
+  --size-um SIZE_UM
+  --n-outline-panels N_OUTLINE_PANELS
+  --n-qc N_QC           windows for the per-case medians used in
+                        titles/ranking (default 1000)
+  --cases [CASES ...]   cases for the outline panels (default: random)
+  --in-px-um IN_PX_UM
+  --seed SEED
+```
+
+## `slidereg unpack`
+
+```
+usage: slidereg unpack [-h] [--workers N] [--tmpdir TMPDIR] [--clear] archive
+
+positional arguments:
+  archive
+
+options:
+  -h, --help       show this help message and exit
+  --workers N      threads to use (default: SLURM_CPUS_PER_TASK, else
+                   PBS_CPUS, else all visible cores). Sets elastix's thread
+                   count and the thread pools.
+  --tmpdir TMPDIR
+  --clear          remove all extracted copies instead
+```
+
+## `slidereg presets`
+
+```
+usage: slidereg presets [-h] [name]
+
+positional arguments:
+  name
+
+options:
+  -h, --help  show this help message and exit
+```
