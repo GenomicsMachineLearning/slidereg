@@ -1,7 +1,8 @@
 # CLI reference
 
 Generated from `slidereg <command> -h`. One workflow for H&E and CODEX: `register-nuclei` (affine -> coarse B-spline -> fine
-B-spline) -> `export-final` (cell refinement and export), see [workflow.md](workflow.md). `qc-images`, `unpack` and `presets` are tools.
+B-spline) -> `export-final` (cell refinement and export), see [workflow.md](workflow.md). `export-explorer` turns an archive
+into a Xenium Explorer folder ([explorer.md](explorer.md)). `qc-images`, `unpack` and `presets` are tools.
 `--workers N` sets the thread count (default: the scheduler allocation, else all visible cores). `-v` before the command gives debug logging.
 
 ## `slidereg register-nuclei`
@@ -128,6 +129,39 @@ options:
   --margin-um MARGIN_UM
                         margin around each sample polygon (target um)
   --no-archive          keep the whole-slide zarr as a directory
+```
+
+## `slidereg export-explorer`
+
+```
+usage: slidereg export-explorer [-h] [--workers N] --out OUT
+                                [--cells {final,stage2}]
+                                [--annotation ANNOTATION]
+                                [--groupings [GROUPINGS ...]]
+                                [--run-name RUN_NAME] [--no-transcripts]
+                                source
+
+positional arguments:
+  source                <slide>.zarr.tar.gz or a sample archive from export-
+                        final (or an unpacked .zarr)
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --out OUT             Explorer folder to write (open OUT/experiment.xenium)
+  --cells {final,stage2}
+                        cell polygons and transcript positions after cell
+                        refinement (final) or as registered (stage2)
+  --annotation ANNOTATION
+                        CSV with a cell_id column; every other column becomes
+                        a cell grouping
+  --groupings [GROUPINGS ...]
+                        cell-table columns shown as groupings when they have
+                        more than one value
+  --run-name RUN_NAME   name shown in the Explorer (default: slide__sample)
+  --no-transcripts      skip transcripts.zarr.zip (faster, smaller)
 ```
 
 ## `slidereg qc-images`

@@ -7,6 +7,7 @@ You have a Xenium run and a second image of the same section from another instru
 rotated, scaled differently and locally distorted. `slidereg` registers them on nuclei, checks the result on nuclei the
 fit never saw, moves individual cells where the evidence supports it, and writes the target image, the Xenium masks,
 transcripts, expression and (for CODEX) protein per cell into one archive per slide and per sample, with an HTML report.
+Any archive can be opened in Xenium Explorer, with the H&E already aligned (`export-explorer`).
 
 The coarse alignment uses [elastix](https://elastix.dev) (through `itk-elastix`); everything at the nucleus level is done
 in `slidereg`.
@@ -25,6 +26,7 @@ pip install -e ".[final]"                          # see docs/installation.md
 
 slidereg register-nuclei --fixed XENIUM_DIR --moving TARGET --out reg
 slidereg export-final    --xenium XENIUM_DIR --target TARGET --stage2 reg/stage2 --out final --slide slide1
+slidereg export-explorer final/slide1.zarr.tar.gz --out explorer/slide1     # optional: Xenium Explorer folder
 ```
 
 `TARGET` is an H&E TIFF (add `--moving-px-um` / `--target-px-um` when the file has no pixel size) or a CODEX `.qptiff`.
@@ -42,6 +44,7 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 |---|---|
 | `register-nuclei` | affine -> coarse B-spline -> fine B-spline, checked on held-out nuclei; `reg/stage2` is the input of `export-final` |
 | `export-final` | cell refinement, masks, polygons, transcripts, cell table, QC, `.zarr.tar.gz` per slide and per sample, `REPORT.html` |
+| `export-explorer` | an `export-final` archive as a Xenium Explorer folder: Xenium DAPI (+ CODEX channels) as the morphology, the H&E on the same grid (*Add image* > "Yes, skip alignment", no alignment file), cells, counts, transcripts, cell groupings (`--annotation`) |
 | `unpack` | extract a `.zarr.tar.gz` once into `$TMPDIR` and print the path (`slidereg.open_zarr_targz` in Python) |
 | `qc-images` | cell-level QC pictures: nucleus overlay per sample, cell outlines on the target |
 | `presets` | list the affine recipes |
@@ -56,6 +59,7 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 | [QC pictures](docs/qc.md) | the five QC figures of a run, with one example slide and how to read them |
 | [Cell anchor](docs/cell-anchor.md) | per-cell translations, the gate and the null control |
 | [Final export](docs/final-export.md) | `export-final`: relaxation, outputs, cell-table columns, reading an archive |
+| [Xenium Explorer](docs/explorer.md) | `export-explorer`: opening an archive in Xenium Explorer, the files, loading the H&E |
 | [CLI reference](docs/cli.md) | every command and option |
 | [Conventions](docs/conventions.md) | coordinates, label ids, file contents |
 
@@ -75,7 +79,7 @@ Features that are no longer part of the workflow (old commands, their tests and 
 ## Development
 
 ```bash
-pip install -e ".[dev,final]"
+pip install -e ".[dev,final,explorer]"
 pytest -q
 ```
 

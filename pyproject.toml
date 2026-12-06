@@ -30,6 +30,8 @@ dependencies = [
 dev = ["pytest", "h5py"]
 # export-final (mask-derived pixel-edge polygons need rasterio.features.shapes)
 final = ["spatialdata>=0.4", "anndata", "scanpy", "h5py", "rasterio>=1.3", "markdown"]
+# export-explorer (Xenium Explorer files are written with sopa.io.explorer)
+explorer = ["spatialdata>=0.4", "anndata", "sopa>=2.0"]
 
 [project.scripts]
 slidereg = "slidereg.cli:main"

@@ -52,10 +52,15 @@ slidereg presets
 `slidereg export-final` writes SpatialData archives and traces polygons from label masks; it needs `spatialdata`,
 `anndata`, `scanpy`, `h5py`, `rasterio` and `markdown` (for REPORT.html). Without the extra, `register-nuclei` still works.
 
+## The `explorer` extra
+
+`slidereg export-explorer` (an archive as a Xenium Explorer folder, [explorer.md](explorer.md)) writes the Explorer files
+with `sopa`: `pip install -e ".[final,explorer]"`.
+
 ## Developers
 
 ```bash
-pip install -e ".[dev,final]"
+pip install -e ".[dev,final,explorer]"
 pytest -q
 ```
 

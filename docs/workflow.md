@@ -71,6 +71,7 @@ The other QC pictures of a run (nucleus overlay per sample, cell outlines, windo
 ```bash
 slidereg unpack final/slide1.zarr.tar.gz        # extracts once into $TMPDIR and prints the path
 slidereg qc-images --help                       # cell-level QC pictures for a transform and sample polygons
+slidereg export-explorer final/slide1.zarr.tar.gz --out explorer/slide1   # open in Xenium Explorer (docs/explorer.md)
 ```
 
 Check every slide's `REPORT.html` (see [qc.md](qc.md) for how to read each picture): the null-control verdict, the shifted and reverted cells, the transcripts outside their

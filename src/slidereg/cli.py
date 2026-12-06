@@ -5,6 +5,8 @@ One workflow, for H&E and CODEX targets:
     register-nuclei   affine -> coarse B-spline -> fine B-spline (fitted to nuclei, checked on held-out nuclei)
     export-final      cell refinement, masks, transcripts, (CODEX) protein, QC, one SpatialData .zarr.tar.gz per slide
 
+    export-explorer   an export-final archive as a Xenium Explorer folder (H&E on the same grid, no alignment file)
+
 Tools: qc-images (cell-level QC pictures) | unpack (extract a .zarr.tar.gz) | presets
 """
 from __future__ import annotations
@@ -94,6 +96,19 @@ def build_parser():
     ef.add_argument("--margin-um", type=float, default=100.0, help="margin around each sample polygon (target um)")
     ef.add_argument("--no-archive", action="store_true", help="keep the whole-slide zarr as a directory")
 
+    xe = sub.add_parser("export-explorer", help="Xenium Explorer folder from an export-final archive: Xenium DAPI (+ CODEX "
+                        "channels) as the morphology image, the H&E on the same grid (no alignment file), cell polygons, "
+                        "counts, transcripts and cell groupings (docs/explorer.md)", parents=W)
+    xe.add_argument("source", help="<slide>.zarr.tar.gz or a sample archive from export-final (or an unpacked .zarr)")
+    xe.add_argument("--out", required=True, help="Explorer folder to write (open OUT/experiment.xenium)")
+    xe.add_argument("--cells", choices=["final", "stage2"], default="final",
+                    help="cell polygons and transcript positions after cell refinement (final) or as registered (stage2)")
+    xe.add_argument("--annotation", help="CSV with a cell_id column; every other column becomes a cell grouping")
+    xe.add_argument("--groupings", nargs="*", default=["sample_id", "qc_contrast_status"],
+                    help="cell-table columns shown as groupings when they have more than one value")
+    xe.add_argument("--run-name", help="name shown in the Explorer (default: slide__sample)")
+    xe.add_argument("--no-transcripts", action="store_true", help="skip transcripts.zarr.zip (faster, smaller)")
+
     qi = sub.add_parser("qc-images", help="cell-level QC pictures: nuclei overlay per case, and "
                         "Xenium cell outlines on H&E and DAPI", parents=W)
     _add_image_args(qi, "fixed")
@@ -143,6 +158,14 @@ def _cmd_export_final(a):
                       r_allow_um=a.r_allow_um, null_ratio_min=a.null_ratio_min, area_flag=a.area_flag,
                       contrast_fail_quantile=a.contrast_fail_quantile, in_px_um=a.in_px_um, margin_um=a.margin_um)
     print(json.dumps({k: qc[k] for k in ("decision", "accepted", "applied", "pixels", "flags")}, indent=1, default=float))
+
+
+def _cmd_export_explorer(a):
+    from .explorer import export_explorer
+
+    summary = export_explorer(a.source, a.out, cells=a.cells, annotation=a.annotation, groupings=a.groupings,
+                              run_name=a.run_name, transcripts=not a.no_transcripts, workers=a.workers)
+    print(json.dumps(summary, indent=1))
 
 
 def _cmd_qc_images(a):
@@ -216,7 +239,8 @@ def main(argv=None):
 
         n = set_workers(a.workers)          # also sets elastix's thread count
         logging.info("using %d threads (%s)", n, "--workers" if a.workers else "scheduler allocation or all visible cores")
-    {"register-nuclei": _cmd_register_nuclei, "export-final": _cmd_export_final, "qc-images": _cmd_qc_images,
+    {"register-nuclei": _cmd_register_nuclei, "export-final": _cmd_export_final,
+     "export-explorer": _cmd_export_explorer, "qc-images": _cmd_qc_images,
      "unpack": _cmd_unpack, "presets": _cmd_presets}[a.cmd](a)
 
 
