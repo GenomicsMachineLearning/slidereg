@@ -80,6 +80,18 @@ per file and level, logged at INFO (`level 2 (0.850 um/px) grid shift vs level 0
 is issued if a level is too coarse (> 16× level 0) or the windows disagree, in which case 0 is used.
 Level 0 is 0 by definition. This also covers H&E SVS/NDPI pyramids, whose conventions vary.
 
+**Level pixel size.** A level's pixel size is `f · px0`, where f is the whole-number downsample factor
+(usually 2^k) snapped from the shape ratio. It is not the shape ratio itself: shapes are rounded, and some
+writers also crop each level's edge. An iSyntax → OME-TIFF H&E has 99842 px at level 0 and 24954 px at 4×
+(not 24960). Its shape ratios mis-state levels 2–3 by 0.03–0.06%, which is 6–14 µm across a 2 cm slide. In
+practice the samples far from the image origin then failed to register while the rest were fine. Cropped
+levels are logged once per file (`pyramid levels ... are whole-number downsamples cropped at the edge`).
+`Image.calibrate()` also checks the scale against the image content: under the stated pixel size, the
+offsets of its windows must not grow with position. If they would move points by more than a quarter of a
+level pixel across the level, the pixel size is corrected and a warning is logged
+(`stated pixel size is off by ...; corrected to ...`). The INFO line reports the measured scale error as
+`scale check ±x%`.
+
 ## H&E images without a pyramid (the cache)
 
 Some H&E scans are a single huge level (for example 108147 × 57347 px, 18.6 GB,

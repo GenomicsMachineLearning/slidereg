@@ -98,19 +98,22 @@ class Image:
         return (self.shape0[0] * self.px0_um, self.shape0[1] * self.px0_um)
 
     def calibrate(self, channel=0, n=12, win=256, seed=0):
-        """Measure and store the pixel-grid shift of this level relative to level 0.
+        """Measure and store the pixel-grid shift of this level relative to level 0, and check its scale.
 
         Coarser pyramid levels are not always mean-pooled from level 0: Xenium's, for example, are
         subsampled, which shifts the grid by (f - 1) / 2 full-resolution pixels (0.7 um at
         1.7 um/px). Registering on such a level without correcting for it bakes the shift into
         the transform. Measured with phase correlation against mean-pooled level-0 windows on
         tissue; the median over windows is stored in ``shift_um`` (x, y). Level 0 is 0 by
-        definition. Returns the shift.
+        definition. The same windows also check the level's pixel size (``px_um``): if the offset grows
+        with position (a mis-stated scale), ``px_um`` is corrected with a warning; see
+        ``measure_level_shift``. Returns the shift.
         """
         if self.calibrated or self.level == 0 or self.pyramid is None:
             self.calibrated = True
             return self.shift_um
-        self.shift_um = measure_level_shift(self.pyramid, self.level, channel, n, win, seed)
+        self.shift_um, self.px_um = measure_level_shift(self.pyramid, self.level, channel, n, win, seed,
+                                                        return_px=True)
         self.calibrated = True
         return self.shift_um
 
@@ -161,6 +164,63 @@ def _tiff_pixel_size_um(page):
     return um_per_unit / ppu
 
 
+def _snap_factor(r):
+    """Nearest power of two (within 2%), else nearest integer (within 1%), else None."""
+    p2 = 2.0 ** round(np.log2(r))
+    if abs(r - p2) / r < 0.02:
+        return p2
+    k = round(r)
+    return float(k) if k >= 1 and abs(r - k) / r < 0.01 else None
+
+
+def _level_factor(shape0, shape, path="", level=0):
+    """Downsample factor of a pyramid level relative to level 0 (sanity-checked).
+
+    Levels are whole-number (usually 2**k) reductions of level 0, but their (Y, X) shape is rounded and some
+    writers also crop the edge (an iSyntax -> OME-TIFF H&E: 99842 -> 24954 px at 4x, not 24960), so the shape
+    ratio alone mis-states the pixel size (there by 0.03-0.06%, i.e. >10 um across a 2 cm slide). Snap the ratio
+    to the downsample factor. When no consistent whole-number factor exists, warn and use the x shape ratio (as
+    before); ``Image.calibrate`` then checks it against the image content.
+    """
+    import logging
+
+    rx, ry = shape0[1] / shape[1], shape0[0] / shape[0]
+    f = _snap_factor(rx)
+    if f is None or _snap_factor(ry) != f:
+        logging.getLogger("slidereg").warning(
+            "%s: pyramid level %d shape %s vs level 0 %s is not a whole-number downsample (x %.4f, y %.4f); "
+            "using the x shape ratio as its scale", path, level, tuple(shape), tuple(shape0), rx, ry)
+        return rx
+    return f
+
+
+_CROP_WARNED = set()
+
+
+def _check_cropped_levels(path, shapes):
+    """Warn (once per file) about levels whose shape is not level 0 / f rounded, i.e. cropped at the edge: their
+    pixel size is set from the downsample factor, which the shape ratio would mis-state."""
+    import logging
+
+    shape0, bad = shapes[0], []
+    for i, shape in enumerate(shapes[1:], 1):
+        f = _snap_factor(shape0[1] / shape[1])
+        if f is None or _snap_factor(shape0[0] / shape[0]) != f:
+            continue
+        k = int(f)
+        if any(n not in (n0 // k, -(-n0 // k)) for n0, n in zip(shape0, shape)):
+            bad.append((i, k, tuple(shape), (shape0[0] // k, shape0[1] // k), (shape0[1] / shape[1] / f - 1) * 100))
+    if bad and str(path) not in _CROP_WARNED:
+        _CROP_WARNED.add(str(path))
+        worst = max(bad, key=lambda b: abs(b[4]))
+        logging.getLogger("slidereg").warning(
+            "%s: pyramid levels %s are whole-number downsamples cropped at the edge (e.g. level %d: %dx, shape %s, "
+            "expected %s); pixel sizes set from the downsample factor (the shape ratio would mis-scale them by "
+            "%s%%)", path, ",".join(str(b[0]) for b in bad), worst[0], worst[1], worst[2], worst[3],
+            ", ".join(f"{b[4]:+.3f}" for b in bad))
+    return bad
+
+
 def _open_levels(tf, px0_um, kind, path, channel_names=None, series=0):
     import zarr
 
@@ -187,8 +247,9 @@ def _open_levels(tf, px0_um, kind, path, channel_names=None, series=0):
         n_ch = data.shape[0]
         names = ["R", "G", "B"] if rgb else (list(channel_names or []) + [None] * n_ch)[:n_ch]
         names = [n if n is not None else f"channel_{j}" for j, n in enumerate(names)]
-        out.append(Image(data, px0_um * shape0[1] / nx, px0_um, shape0, names, rgb, i,
-                         str(path), kind, _keepalive=tf))
+        f = _level_factor(shape0, (ny, nx), path, i)
+        out.append(Image(data, px0_um * f, px0_um, shape0, names, rgb, i, str(path), kind, _keepalive=tf))
+    _check_cropped_levels(path, [im.shape for im in out])
     for im in out:
         im.pyramid = out
     return out
@@ -227,8 +288,9 @@ def _open_xenium_with_stack_dapi(p, files, stack_path, px0, kind, path):
         shape0 = shape0 or (ny, nx)
         chn = (names + [None] * data.shape[0])[:data.shape[0]]
         chn = [n if n is not None else f"channel_{j}" for j, n in enumerate(chn)]
-        out.append(Image(data, px0 * shape0[1] / nx, px0, shape0, chn, False, i, str(path), kind,
-                         _keepalive=ts))
+        f = _level_factor(shape0, (ny, nx), path, i)
+        out.append(Image(data, px0 * f, px0, shape0, chn, False, i, str(path), kind, _keepalive=ts))
+    _check_cropped_levels(path, [im.shape for im in out])
     for im in out:
         im.pyramid = out
     return out
@@ -340,25 +402,36 @@ def level_from_image(img: Image, channel, calibrate=True) -> Level:
 _SHIFT_CACHE = {}
 
 
-def measure_level_shift(pyramid, level, channel=0, n=12, win=256, seed=0, max_factor=16):
-    """Median (x, y) um shift of ``pyramid[level]``'s grid vs mean-pooled level 0 on tissue.
+def measure_level_shift(pyramid, level, channel=0, n=12, win=256, seed=0, max_factor=16, return_px=False,
+                        max_scale_err_px=0.25):
+    """Median (x, y) um shift of ``pyramid[level]``'s grid vs mean-pooled level 0 on tissue, plus a scale check.
 
-    Uses ``n`` tissue windows of ``win`` level-pixels. Falls back to (0, 0) with a warning if the
-    level is too coarse to compare or the windows disagree.
+    Uses ``n`` tissue windows of ``win`` level-pixels, each phase-correlated against the mean-pooled level-0
+    pixels it covers (an f x f block per level pixel, f = round(px_um / px0_um)). Falls back to (0, 0) with a
+    warning if the level is too coarse to compare or the windows disagree.
+
+    Scale check: under the level's stated ``px_um`` each window's offset is
+    ``a + b * position``; b = 0 when px_um = f * px0_um, as it should be. If b would move points by more
+    than ``max_scale_err_px`` level pixels across the level, the stated px_um is wrong (e.g. a pyramid
+    whose level shape is not level 0 / f): px_um is corrected to px_um * (1 + b) and the shift set to a,
+    with a warning. With ``return_px`` returns ``(shift, px_um)``, else the shift.
     """
     import logging
 
     from skimage.registration import phase_cross_correlation
 
     img0, imgL = pyramid[0], pyramid[level]
-    key = (img0.path, img0.kind, level, str(channel))
+    key = (img0.path, img0.kind, level, str(channel), float(imgL.px_um))
     if key in _SHIFT_CACHE:
-        return _SHIFT_CACHE[key]
+        out, px = _SHIFT_CACHE[key]
+        return (out, px) if return_px else out
     log = logging.getLogger("slidereg")
+    px = float(imgL.px_um)
+    none = ((0.0, 0.0), px) if return_px else (0.0, 0.0)
     f = int(round(imgL.px_um / img0.px_um))
     if f > max_factor:
-        log.warning("level %d is %dx coarser than level 0: grid shift not calibrated", level, f)
-        return (0.0, 0.0)
+        log.warning("level %d is %dx coarser than level 0: grid shift and scale not checked", level, f)
+        return none
     # tissue positions from a small level (<= ~1500 px) of the same file
     small = next((im for im in pyramid if max(im.shape) <= 1500), pyramid[-1])
     if small.rgb and not callable(channel) and channel not in RGB_SPECS:
@@ -366,9 +439,9 @@ def measure_level_shift(pyramid, level, channel=0, n=12, win=256, seed=0, max_fa
     arr = small.read(channel)
     ys, xs = np.nonzero(arr > np.percentile(arr, 70))
     if len(ys) == 0:
-        return (0.0, 0.0)
+        return none
     rng = np.random.default_rng(seed)
-    shifts = []
+    shifts, centres = [], []
     for k in rng.permutation(len(ys)):
         if len(shifts) >= n:
             break
@@ -385,21 +458,38 @@ def measure_level_shift(pyramid, level, channel=0, n=12, win=256, seed=0, max_fa
         if min(aL.std(), a0.std()) < 0.05 * max(aL.std(), a0.std()):
             continue
         s, _, _ = phase_cross_correlation(a0, aL, upsample_factor=100, normalization=None)
-        shifts.append(s * imgL.px_um)                       # (dy, dx) um, see below
+        shifts.append(s * f * img0.px_um)                   # (dy, dx) um, see below
+        centres.append((r + win / 2, c + win / 2))          # window centre, level px (y, x)
     if len(shifts) < 4:
         log.warning("level %d: only %d usable windows, grid shift not calibrated", level,
                     len(shifts))
-        return (0.0, 0.0)
-    sh = np.array(shifts)
+        return none
+    # phase_cross_correlation(a0, aL) returns the shift that registers aL onto a0, i.e. the true
+    # centre of a level pixel = (f-block) assumed centre + s. Under the stated px_um the offset of
+    # level position p (px) is d = s + p * (f * px0 - px_um); fit d = a + b * (p * px_um) per axis.
+    sh, pos = np.array(shifts), np.array(centres) * px
+    d = sh + np.array(centres) * (f * img0.px_um - px)
+    ext = np.array(imgL.shape) * px
+    b = np.zeros(2)
+    spread = np.ptp(pos, axis=0) >= 0.2 * ext                # windows spread enough to see a slope
+    for j in np.flatnonzero(spread):
+        b[j] = np.polyfit(pos[:, j], d[:, j], 1)[0]
+    bb = float(b[spread].mean()) if spread.any() else 0.0
+    if np.max(np.abs(b) * ext) > max_scale_err_px * px:
+        log.warning("level %d (%.5f um/px): stated pixel size is off by %+.4f%% (x %+.4f%%, y %+.4f%%), i.e. "
+                    "up to %.1f um across the level; corrected to %.5f um/px", level, px, bb * 100,
+                    b[1] * 100, b[0] * 100, np.max(np.abs(b) * ext), px * (1 + bb))
+        if abs(b[0] - b[1]) > 0.5 * abs(bb):
+            log.warning("level %d: x and y scale errors differ; the corrected pixel size is their mean", level)
+        px = px * (1 + bb)
+        sh = d - bb * pos                                    # offsets under the corrected px_um
     med = np.median(sh, axis=0)
-    if np.any(np.abs(sh - med).max(axis=0) > 0.5 * imgL.px_um):
+    if np.any(np.abs(sh - med).max(axis=0) > 0.5 * px):
         log.warning("level %d: grid shift measurements disagree (%s); not calibrated", level,
                     sh.std(axis=0))
-        return (0.0, 0.0)
-    # phase_cross_correlation(a0, aL) returns the shift that registers aL onto a0, i.e. the true
-    # centre of a level pixel = assumed centre + s. Returned as (x, y).
-    out = (float(med[1]), float(med[0]))
-    log.info("level %d (%.3f um/px) grid shift vs level 0: x %+.3f y %+.3f um", level,
-             imgL.px_um, *out)
-    _SHIFT_CACHE[key] = out
-    return out
+        return none
+    out = (float(med[1]), float(med[0]))                     # (x, y)
+    log.info("level %d (%.3f um/px) grid shift vs level 0: x %+.3f y %+.3f um; scale check %+.4f%%", level,
+             px, *out, bb * 100)
+    _SHIFT_CACHE[key] = (out, px)
+    return (out, px) if return_px else out
