@@ -355,6 +355,16 @@ def test_one_sample_polygon_sets_sample_id_but_does_not_split(tmp_path):
     assert t.sample_id.tolist() == ["A", "", ""] and not (out / "samples").exists() and "samples" not in qc
     assert not qc["decision"]["apply_shifts"] and (out / "one.zarr.tar.gz").exists()        # null control failed
 
+    # both pieces belong to one sample: no cell is lost, no split; other ids are refused in the same folder
+    (tmp_path / "m.csv").write_text("piece,sample_id\nA,S\nB,S\n")
+    kw = dict(slide="one", target_px_um=0.25, workers=2, scale_factors=(2,), roi_um=20.0,
+              samples_geojson=tmp_path / "s.geojson", mapping=tmp_path / "m.csv")
+    with pytest.raises(ValueError, match="new output folder"):
+        export_final(x, he, tmp_path / "reg", out, tmp_path / "anchor", **kw)
+    export_final(x, he, tmp_path / "reg", tmp_path / "out2", tmp_path / "anchor", **kw)
+    t = pd.read_parquet(tmp_path / "out2" / "tables" / "cells.parquet")
+    assert t.sample_id.tolist() == ["S", "S", "S"] and not (tmp_path / "out2" / "samples").exists()
+
 
 
 

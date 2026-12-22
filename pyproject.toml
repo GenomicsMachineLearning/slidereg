@@ -39,6 +39,9 @@ slidereg = "slidereg.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+slidereg = ["prompts/*.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore:builtin type.*has no __module__ attribute",

@@ -8,7 +8,7 @@ One workflow, for H&E and CODEX targets:
     export-explorer   an export-final archive as a Xenium Explorer folder (H&E on the same grid, no alignment file)
 
 Tools: segment-tissues (tissue pieces of a morphology TIFF as GeoJSON, for --geojson) | edit-tissues (cut or merge
-those pieces) | qc-images (cell-level QC pictures) | unpack (extract a .zarr.tar.gz) | presets
+those pieces) | map-tissues (their sample ids, for --mapping) | qc-images (cell-level QC pictures) | unpack (extract a .zarr.tar.gz) | presets
 """
 from __future__ import annotations
 
@@ -37,6 +37,13 @@ def _add_image_args(p, which, required=True):
                    "none (most H&E TIFFs)")
 
 
+def _add_mapping_args(p, geojson):
+    p.add_argument("--mapping", help=f"CSV with the columns piece and sample_id: names the polygons of {geojson} by sample "
+                   "(docs/mapping.md)")
+    p.add_argument("--allow-unverified", action="store_true", help="accept a --mapping with rows marked 'check' that nobody "
+                   "has verified")
+
+
 def _workers_parent():
     p = argparse.ArgumentParser(add_help=False)
     p.add_argument("--workers", type=int, default=None, metavar="N",
@@ -58,6 +65,7 @@ def build_parser():
     _add_image_args(rn, "moving")
     rn.add_argument("--out", required=True, help="output dir (usable as --transform by every command)")
     rn.add_argument("--geojson", help="sample polygons: affine per sample, then stitched (optional)")
+    _add_mapping_args(rn, "--geojson")
     rn.add_argument("--no-crop", action="store_true", help="ignore --geojson: the whole slide is one sample")
     rn.add_argument("--modality", choices=["he", "codex"], help="default: H&E for a colour target, CODEX (DAPI vs DAPI) "
                     "for a fluorescence target")
@@ -93,6 +101,7 @@ def build_parser():
     ef.add_argument("--contrast-fail-quantile", type=float, default=0.05,
                     help="cells whose final nucleus-outline contrast is in this lowest fraction of all cells fail QC")
     ef.add_argument("--samples-geojson", help="sample polygons: one <slide>__<sample>.zarr.tar.gz per polygon")
+    _add_mapping_args(ef, "--samples-geojson")
     ef.add_argument("--in-px-um", type=float, default=0.2125, help="um per unit of the polygon coordinates (Xenium px)")
     ef.add_argument("--margin-um", type=float, default=100.0, help="margin around each sample polygon (target um)")
     ef.add_argument("--no-archive", action="store_true", help="keep the whole-slide zarr as a directory")
@@ -119,6 +128,7 @@ def build_parser():
                     "within 20 um of them, or are ignored")
     ts.add_argument("--max-hole-um2", type=float, default=250000.0, help="fill internal gaps up to this size")
     ts.add_argument("--threshold", type=float, help="tissue threshold in image counts (default: from the background)")
+    ts.add_argument("--figure", help="also write a PNG of the slide with the numbered outlines")
 
     et = sub.add_parser("edit-tissues", help="correct a tissues.geojson: cut a polygon that holds N tissues, merge "
                         "polygons (docs/tissues.md)", parents=W)
@@ -128,7 +138,22 @@ def build_parser():
     et.add_argument("--merge", nargs="+", default=[], metavar="ID,ID", help="pieces to merge, one group each: 010,011")
     et.add_argument("--out", help="default: <input>_edited.geojson")
     et.add_argument("--min-area-um2", type=float, default=250000.0, help="smallest part a cut may leave")
+    et.add_argument("--figure", help="also write a PNG of the slide with the numbered outlines (needs --tiff)")
     et.add_argument("--keep-ids", action="store_true", help="do not number all pieces again (parts: 003-1, 003-2)")
+
+    mt = sub.add_parser("map-tissues", help="sample ids for the tissue pieces: AI readers compare the numbered pieces with a "
+                        "hand drawing and write mapping.csv and a review figure for a person to correct; without --drawing "
+                        "an empty mapping.csv to fill in (docs/mapping.md)", parents=W)
+    mt.add_argument("geojson", help="the corrected tissues.geojson")
+    mt.add_argument("--tiff", required=True, help="the morphology TIFF")
+    mt.add_argument("--drawing", help="photo or scan of the hand drawing (png, jpg, tiff)")
+    mt.add_argument("--out", required=True, help="folder for mapping.csv, mapping_review.png and the input of the readers")
+    mt.add_argument("--sample-ids", help="text file with the sample ids expected on the slide, one per line")
+    mt.add_argument("--readers", type=int, default=3, help="independent AI readings (Claude Code CLI; the images are sent "
+                    "to that service)")
+    mt.add_argument("--model", help="model of the readers (default: that of the Claude Code CLI)")
+    mt.add_argument("--no-run", action="store_true", help="start no reader: write the images and PROMPT.md, and use the "
+                    "answers saved in OUT/readings/*.json")
 
     qi = sub.add_parser("qc-images", help="cell-level QC pictures: nuclei overlay per case, and "
                         "Xenium cell outlines on H&E and DAPI", parents=W)
@@ -136,6 +161,7 @@ def build_parser():
     _add_image_args(qi, "moving")
     qi.add_argument("--transform", required=True)
     qi.add_argument("--geojson", required=True, help="sample polygons (one overlay per polygon)")
+    _add_mapping_args(qi, "--geojson")
     qi.add_argument("--out-dir", required=True)
     qi.add_argument("--size-um", type=float, default=120.0)
     qi.add_argument("--n-outline-panels", type=int, default=6)
@@ -162,7 +188,8 @@ def _cmd_register_nuclei(a):
     _, tab, rep = register_nuclei(
         a.fixed, a.moving, a.out, a.geojson, a.no_crop, a.fixed_kind, a.moving_kind, _chan(a.fixed_channel),
         _chan(a.moving_channel), a.fixed_px_um, a.moving_px_um, a.cache_dir, a.workers, a.affine_dir, a.refit_all,
-        a.qc_max_nuclei, not a.no_matcher_diagnostic, True, stage2=not a.no_stage2, modality=a.modality, anchor_um=a.anchor_um, patch_um=a.patch_um,
+        a.qc_max_nuclei, not a.no_matcher_diagnostic, True, stage2=not a.no_stage2, modality=a.modality,
+        mapping=a.mapping, allow_unverified=a.allow_unverified, anchor_um=a.anchor_um, patch_um=a.patch_um,
         ncc_floor=a.ncc_floor, holdout_frac=a.holdout_frac, k_folds=a.k_folds)
     if rep.get("modality") == "codex":
         print(json.dumps({k: {kk: v.get(kk) for kk in ("spacing_um", "all", "verdict")} for k, v in rep["stages"].items()},
@@ -177,7 +204,8 @@ def _cmd_export_final(a):
     qc = export_final(a.xenium, a.target, a.stage2, a.out, a.anchor, a.slide, a.target_kind, a.target_px_um, a.canonical,
                       a.workers, samples_geojson=a.samples_geojson, archive=not a.no_archive, r_gap_um=a.r_gap_um,
                       r_allow_um=a.r_allow_um, null_ratio_min=a.null_ratio_min, area_flag=a.area_flag,
-                      contrast_fail_quantile=a.contrast_fail_quantile, in_px_um=a.in_px_um, margin_um=a.margin_um)
+                      contrast_fail_quantile=a.contrast_fail_quantile, in_px_um=a.in_px_um, margin_um=a.margin_um,
+                      mapping=a.mapping, allow_unverified=a.allow_unverified)
     print(json.dumps({k: qc[k] for k in ("decision", "accepted", "applied", "pixels", "flags")}, indent=1, default=float))
 
 
@@ -193,6 +221,10 @@ def _cmd_segment_tissues(a):
     from .tissues import segment_tissues
 
     fc = segment_tissues(a.tiff, a.out, a.margin_um, a.min_area_um2, a.max_hole_um2, a.threshold, a.workers)
+    if a.figure:
+        from .mapping import tissue_figure
+
+        tissue_figure(a.out, a.tiff, a.figure, a.workers)
     pieces = {f["properties"]["name"]: f["properties"]["review"] for f in fc["features"]}
     print(json.dumps(dict(out=a.out, pieces=len(pieces), review=[n for n, r in pieces.items() if r]), indent=1))
 
@@ -202,10 +234,24 @@ def _cmd_edit_tissues(a):
 
     if bad := [s for s in a.split if not s.partition("=")[2].isdigit()]:
         sys.exit(f"--split takes ID=N, got {' '.join(bad)}")
-    fc = edit_tissues(a.geojson, a.tiff, dict(s.split("=") for s in a.split), [g.split(",") for g in a.merge], a.out,
+    if a.figure and not a.tiff:
+        sys.exit("--figure needs --tiff")
+    out = a.out or str(Path(a.geojson).with_name(Path(a.geojson).stem + "_edited.geojson"))
+    fc = edit_tissues(a.geojson, a.tiff, dict(s.split("=") for s in a.split), [g.split(",") for g in a.merge], out,
                       a.min_area_um2, not a.keep_ids, a.workers)
+    if a.figure:
+        from .mapping import tissue_figure
+
+        tissue_figure(out, a.tiff, a.figure, a.workers)
     pieces = {f["properties"]["name"]: f["properties"].get("review") for f in fc["features"]}
-    print(json.dumps(dict(pieces=len(pieces), review=[n for n, r in pieces.items() if r]), indent=1))
+    print(json.dumps(dict(out=out, pieces=len(pieces), review=[n for n, r in pieces.items() if r]), indent=1))
+
+
+def _cmd_map_tissues(a):
+    from .mapping import map_tissues
+
+    print(json.dumps(map_tissues(a.geojson, a.tiff, a.out, a.drawing, a.sample_ids, a.readers, not a.no_run, a.model,
+                                 a.workers), indent=1))
 
 
 def _cmd_qc_images(a):
@@ -218,6 +264,12 @@ def _cmd_qc_images(a):
     fc = _chan(a.fixed_channel) if a.fixed_channel is not None else pre.fixed_channel
     mc = _chan(a.moving_channel) if a.moving_channel is not None else pre.moving_channel
     out = Path(a.out_dir)
+    if a.mapping:
+        from .mapping import apply_mapping
+
+        out.mkdir(parents=True, exist_ok=True)
+        apply_mapping(a.geojson, a.mapping, out / "samples.geojson", a.allow_unverified)
+        a.geojson = out / "samples.geojson"
     # per-case medians from a fine QC (a single window can be unrepresentative, e.g. at a tissue
     # edge), used to title the panels and to choose the cases for the outline pictures
     from .qc import qc_by_case, run_fine_qc
@@ -281,7 +333,7 @@ def main(argv=None):
         logging.info("using %d threads (%s)", n, "--workers" if a.workers else "scheduler allocation or all visible cores")
     {"register-nuclei": _cmd_register_nuclei, "export-final": _cmd_export_final,
      "export-explorer": _cmd_export_explorer, "qc-images": _cmd_qc_images, "segment-tissues": _cmd_segment_tissues,
-     "edit-tissues": _cmd_edit_tissues,
+     "edit-tissues": _cmd_edit_tissues, "map-tissues": _cmd_map_tissues,
      "unpack": _cmd_unpack, "presets": _cmd_presets}[a.cmd](a)
 
 

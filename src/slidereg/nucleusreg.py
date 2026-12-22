@@ -716,10 +716,12 @@ def _register_nuclei_codex(fixed_path, moving_path, out, fixed_kind, moving_kind
 def register_nuclei(fixed_path, moving_path, out_dir, geojson=None, no_crop=False, fixed_kind=None, moving_kind=None,
                     fixed_channel=None, moving_channel=None, fixed_pixel_size_um=None, moving_pixel_size_um=None,
                     cache_dir=None, workers=None, affine_dir=None, refit_all=False, qc_max_nuclei=100_000,
-                    matcher_diagnostic=True, reuse_measurements=True, stage2=True, modality=None, **params):
+                    matcher_diagnostic=True, reuse_measurements=True, stage2=True, modality=None, mapping=None,
+                    allow_unverified=False, **params):
     """Run the nucleus-level pipeline. ``geojson`` (sample polygons) + not ``no_crop``: per-sample affine and stitching
     (``register_samples`` with the ``he_dapi_affine`` preset); otherwise the whole slide is one sample. ``affine_dir``:
-    reuse the output of an earlier affine stage. ``params`` override ``DEFAULTS``. Writes ``out_dir/transform`` (the
+    reuse the output of an earlier affine stage. ``mapping``: CSV that gives the polygons of ``geojson`` their sample ids
+    (``mapping.read_mapping``; the named polygons are written to ``out_dir/samples.geojson``). ``params`` override ``DEFAULTS``. Writes ``out_dir/transform`` (the
     delivered transform, usable by every other command), ``out_dir/nucleus_qc.parquet`` (per-nucleus QC),
     ``out_dir/anchors.parquet`` and ``out_dir/nucleus_registration.json``."""
     from .presets import get_preset
@@ -727,6 +729,13 @@ def register_nuclei(fixed_path, moving_path, out_dir, geojson=None, no_crop=Fals
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if mapping:
+        from .mapping import apply_mapping
+
+        if not geojson:
+            raise ValueError("mapping needs the GeoJSON with the tissue pieces")
+        apply_mapping(geojson, mapping, out / "samples.geojson", allow_unverified)
+        geojson = out / "samples.geojson"
     if modality is None:                       # colour target = H&E, fluorescence target = CODEX-like DAPI
         from .loaders import open_pyramid
 

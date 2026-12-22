@@ -838,6 +838,11 @@ def _join_polygons(geoms, others):
     return filled
 
 
+def _piece_name(feature):
+    p = feature.get("properties") or {}
+    return (p.get("classification") or {}).get("name") or p.get("name")
+
+
 def _key(v):
     """Piece number as written in the file: 3, "3" and "003" are the same piece."""
     v = str(v).strip()
@@ -868,8 +873,7 @@ def edit_tissues(geojson, tiff=None, split=None, merge=None, out=None, min_area_
     fc = json.loads(geojson.read_text())
     pieces = {}
     for x in fc["features"]:
-        p = x.get("properties") or {}
-        name = (p.get("classification") or {}).get("name") or p.get("name")
+        name = _piece_name(x)
         if name is None or x["geometry"]["type"] != "Polygon":
             raise ValueError(f"{geojson}: every feature must be a Polygon with a classification name")
         pieces.setdefault(_key(name), []).append(x)

@@ -1,6 +1,8 @@
 # Tissue pieces (`slidereg segment-tissues`)
 
 Outlines and numbers every tissue piece of a Xenium slide from one morphology TIFF, for manual review in Xenium Explorer.
+The whole path from here to named samples: [mapping.md](mapping.md), with pictures in the
+[example](example-multi-tissue.md).
 
 ```bash
 slidereg segment-tissues morphology_2d/ch0000_dapi.ome.tif --out tissues.geojson
@@ -10,7 +12,8 @@ from slidereg import segment_tissues
 fc = segment_tissues("morphology.ome.tif")          # writes tissues.geojson, returns the FeatureCollection
 ```
 
-Only the given file is read (not the channel files named in its OME-XML) and only the GeoJSON is written. Needs the
+Only the given file is read (not the channel files named in its OME-XML) and only the GeoJSON is written (and a numbered
+picture with `--figure FILE.png`). Needs the
 `final` extra (rasterio). **Use the DAPI file**: 18S and the other stains can leave the dermis below the threshold.
 
 ## What happens

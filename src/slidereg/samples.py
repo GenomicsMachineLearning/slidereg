@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .geo import XENIUM_PX_UM, _shapes
+from .geo import XENIUM_PX_UM, single_polygons
 from .parallel import resolve_workers, set_workers
 from .presets import Preset, get_preset
 from .register import RegistrationResult
@@ -253,10 +253,10 @@ def register_samples(fixed_path, moving_path, geojson, out_dir, preset="he_dapi_
     timings = dict(global_s=time.time() - t0)
 
     gj = json.loads(Path(geojson).read_text())
-    names, geoms = _shapes(gj, in_px_um)
+    polygons = single_polygons(gj, in_px_um)            # touching pieces of one sample are registered together
     ext_y, ext_x = res0.fixed_extent_um
     tasks = []
-    for n, g in zip(names, geoms):
+    for n, g in polygons.items():
         if only and n not in only:
             continue
         minx, miny, maxx, maxy = g.bounds
@@ -300,7 +300,7 @@ def register_samples(fixed_path, moving_path, geojson, out_dir, preset="he_dapi_
                 r = dict(name=name, accepted=False, error=str(e))
             results.append(r)
     timings["samples_s"] = time.time() - t1
-    stitched = stitch(res0, results, dict(zip(names, geoms)), feather_um)
+    stitched = stitch(res0, results, polygons, feather_um)
     info = {r["name"]: {k: v for k, v in r.items() if k not in ("dx", "dy")} for r in results}
     stitched.samples = dict(per_sample=info, margin_um=margin_um, feather_um=feather_um,
                             parallel=n_par, threads_per_sample=threads,

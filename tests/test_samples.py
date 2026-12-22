@@ -146,6 +146,22 @@ def test_two_samples_that_move_differently_are_each_registered(tmp_path):
     assert max(global_err) > 4.0, global_err        # one affine for both regions is wrong in at least one
 
 
+def test_two_pieces_of_one_sample_are_each_registered(tmp_path):
+    pre, true_disp = _two_region_slide(tmp_path)
+    gj = json.loads((tmp_path / "s.geojson").read_text())
+    for f in gj["features"]:
+        f["properties"]["name"] = "S"
+    (tmp_path / "s.geojson").write_text(json.dumps(gj))
+    out = sr.register_samples(tmp_path / "fixed.ome.tif", tmp_path / "moving.ome.tif", tmp_path / "s.geojson",
+                              tmp_path / "out", pre, in_px_um=1.0, global_target_um=1.0, margin_um=60, feather_um=40,
+                              parallel=2, workers=4)
+    assert sorted(out.samples["per_sample"]) == ["S_part1", "S_part2"] and out.samples["n_accepted"] == 2
+    f = out.field
+    for name, x, y in (("A", 200.0, 200.0), ("B", 1250.0, 500.0)):
+        i = int(y // f.spacing_um), int(x // f.spacing_um)
+        assert np.abs(np.array([f.dx[i], f.dy[i]]) - true_disp(name, x, y)).max() < 2.0
+
+
 def test_a_neighbour_never_reaches_into_a_polygon_closer_than_the_feather_width():
     """Two samples 30 um apart with a 100 um feather: inside B only B's field may act (and inside a
     sample that fell back to the global field, neither neighbour may act)."""

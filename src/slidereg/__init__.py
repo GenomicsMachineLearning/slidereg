@@ -30,12 +30,13 @@ from .codexreg import register_codex_two_stage                                  
 from .cellanchor import run_cell_anchor, evaluate_independent                     # noqa: E402
 from .finalexport import export_final                                             # noqa: E402
 from .tissues import edit_tissues, segment_tissues                                # noqa: E402
+from .mapping import apply_mapping, map_tissues                                   # noqa: E402
 
 __version__ = "0.3.0"
 __all__ = [
     "Level", "robust_normalise", "load_level",
     "register_nuclei", "register_codex_two_stage", "run_cell_anchor", "evaluate_independent", "export_final",
-    "segment_tissues", "edit_tissues",
+    "segment_tissues", "edit_tissues", "map_tissues", "apply_mapping",
     "open_zarr_targz", "clear_zarr_cache", "build_zarr_targz",
     "load_result", "RegistrationResult", "register", "register_paths", "register_samples", "stitch", "compose_field", "DisplacementField", "load_xenium_polygons", "open_pyramid", "Image",
     "Preset", "get_preset", "list_presets", "default_workers", "set_workers",
