@@ -30,7 +30,7 @@ slidereg export-explorer final/slide1.zarr.tar.gz --out explorer/slide1     # op
 ```
 
 `TARGET` is an H&E TIFF (add `--moving-px-um` / `--target-px-um` when the file has no pixel size) or a CODEX `.qptiff`.
-The variations are at the two ends: several samples on one slide (`--geojson` at the start) and the CODEX protein
+The variations are at the two ends: several samples on one slide (`--geojson` at the start, [step by step](docs/mapping.md)) and the CODEX protein
 aggregation (at the end). See [docs/workflow.md](docs/workflow.md).
 
 ![nucleus overlay per sample](docs/figures/qc_nuclei_by_sample.jpg)
@@ -45,6 +45,9 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 | `register-nuclei` | affine -> coarse B-spline -> fine B-spline, checked on held-out nuclei; `reg/stage2` is the input of `export-final` |
 | `export-final` | cell refinement, masks, polygons, transcripts, cell table, QC, `.zarr.tar.gz` per slide and per sample, `REPORT.html` |
 | `export-explorer` | an `export-final` archive as a Xenium Explorer folder: Xenium DAPI (+ CODEX channels) as the morphology, the H&E on the same grid (*Add image* > "Yes, skip alignment", no alignment file), cells, counts, transcripts, cell groupings (`--annotation`) |
+| `segment-tissues` | outline and number the tissue pieces of a Xenium morphology TIFF as GeoJSON polygons, to review in Xenium Explorer |
+| `edit-tissues` | correct those polygons: cut one that holds N tissues, merge several |
+| `map-tissues` | give the pieces their sample ids: AI readers compare them with a hand drawing, a person corrects `mapping.csv` (or fills it in) |
 | `unpack` | extract a `.zarr.tar.gz` once into `$TMPDIR` and print the path (`slidereg.open_zarr_targz` in Python) |
 | `qc-images` | cell-level QC pictures: nucleus overlay per sample, cell outlines on the target |
 | `presets` | list the affine recipes |
@@ -60,6 +63,9 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 | [Cell anchor](docs/cell-anchor.md) | per-cell translations, the gate and the null control |
 | [Final export](docs/final-export.md) | `export-final`: relaxation, outputs, cell-table columns, reading an archive |
 | [Xenium Explorer](docs/explorer.md) | `export-explorer`: opening an archive in Xenium Explorer, the files, loading the H&E |
+| [Many tissues on one slide](docs/mapping.md) | step by step: outline, correct, sample ids (with AI or by hand), register and export per sample; the mapping file |
+| [Example: 79 tissues](docs/example-multi-tissue.md) | the same steps on a real slide, with the pictures |
+| [Tissue pieces](docs/tissues.md) | `segment-tissues`: polygons per tissue piece from one TIFF, review flags, limits |
 | [CLI reference](docs/cli.md) | every command and option |
 | [Conventions](docs/conventions.md) | coordinates, label ids, file contents |
 

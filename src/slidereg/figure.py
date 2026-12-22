@@ -50,8 +50,8 @@ def make_case_overlay_grid(res: RegistrationResult, fixed_path, moving_path, geo
     from .qc import _norm_patch, overlay_window, window_pair
 
     gj = json.loads(Path(geojson).read_text())
-    names = [(f.get("properties") or {}).get("name") or f"feature_{i}"
-             for i, f in enumerate(gj["features"])]
+    names = list(dict.fromkeys((f.get("properties") or {}).get("name") or f"feature_{i}"
+                               for i, f in enumerate(gj["features"])))
     cells = load_xenium_cells(fixed_path)
     case, _ = assign_points_to_polygons(cells.x_centroid, cells.y_centroid, gj, in_px_um)
     rng = np.random.default_rng(seed)
@@ -111,8 +111,8 @@ def make_cell_outline_panels(res: RegistrationResult, xenium_dir, moving_path, g
     from .apply import load_xenium_polygons
 
     gj = json.loads(Path(geojson).read_text())
-    names = [(f.get("properties") or {}).get("name") or f"feature_{i}"
-             for i, f in enumerate(gj["features"])]
+    names = list(dict.fromkeys((f.get("properties") or {}).get("name") or f"feature_{i}"
+                               for i, f in enumerate(gj["features"])))
     rng = np.random.default_rng(seed)
     cells = load_xenium_cells(xenium_dir)
     case, _ = assign_points_to_polygons(cells.x_centroid, cells.y_centroid, gj, in_px_um)

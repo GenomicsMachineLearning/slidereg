@@ -1209,13 +1209,16 @@ def _load_stats(path):
 
 
 def export_final(xenium_dir, target, stage2_dir, out_dir, anchor_dir=None, slide="slide", target_kind=None,
-                 target_px_um=None, canonical_dir=None, workers=None, samples_geojson=None, archive=True, **params):
+                 target_px_um=None, canonical_dir=None, workers=None, samples_geojson=None, archive=True, mapping=None,
+                 allow_unverified=False, **params):
     """Final export of one slide (see the module docstring). ``target``: the H&E (RGB) or the CODEX qptiff, kept as it
     is; ``stage2_dir``: the stored tissue transform (Xenium um -> target um); ``anchor_dir``: a ``cell_anchor`` run on
     that transform (with ``independent.json``); if None it is run here into ``out_dir/cell_anchor`` (frozen gates).
     ``samples_geojson``: sample polygons (``in_px_um`` um per unit, Xenium frame; 0.2125 = Xenium pixels): every cell
     gets the sample of the first polygon containing its centroid, and (with two or more polygons) one
-    ``samples/<slide>__<sample>.zarr.tar.gz`` is cut per polygon (its box + ``margin_um`` on the target grid; the table keeps the sample's cells). ``archive``: pack
+    ``samples/<slide>__<sample>.zarr.tar.gz`` is cut per polygon (its box + ``margin_um`` on the target grid; the table keeps the sample's cells).
+    ``mapping``: CSV that gives the polygons their sample ids (``mapping.read_mapping``; the named polygons are written to
+    ``out_dir/samples.geojson``); polygons with the same sample id are one sample. ``archive``: pack
     the whole-slide zarr as ``<slide>.zarr.tar.gz`` (the directory is removed). Every step is skipped when its output
     exists (resume). Returns the QC report."""
     import pandas as pd
@@ -1228,6 +1231,18 @@ def export_final(xenium_dir, target, stage2_dir, out_dir, anchor_dir=None, slide
 
     p = dict(FINAL, **params)
     out = Path(out_dir)
+    if mapping:
+        from .mapping import apply_mapping
+
+        if not samples_geojson:
+            raise ValueError("mapping needs the GeoJSON with the tissue pieces")
+        named, f = apply_mapping(samples_geojson, mapping, allow_unverified=allow_unverified), out / "samples.geojson"
+        finished = (out / f"{slide}.zarr.tar.gz").exists() or (out / f"{slide}.zarr").exists() or (out / "samples").exists()
+        if finished and not (f.exists() and json.loads(f.read_text()) == named):
+            raise ValueError(f"{out} already holds an export with other sample ids; use a new output folder")
+        out.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(named))
+        samples_geojson = f
     work, qc_dir, fig_dir, tab_dir = out / "work", out / "qc", out / "figures", out / "tables"
     for d in (work, qc_dir, fig_dir, tab_dir):
         d.mkdir(parents=True, exist_ok=True)
@@ -1377,15 +1392,15 @@ def export_final(xenium_dir, target, stage2_dir, out_dir, anchor_dir=None, slide
     # 9. cell table, compact table, QC -------------------------------------------------------------------------------
     samples, sample_polys = None, {}
     if samples_geojson:
-        from .geo import _shapes, assign_cells
+        from .geo import assign_cells, sample_polygons
 
-        names, geoms = _shapes(json.loads(Path(samples_geojson).read_text()), p["in_px_um"])
-        who, n_poly = assign_cells(cells, dict(zip(names, geoms)))
+        by_sample = sample_polygons(json.loads(Path(samples_geojson).read_text()), p["in_px_um"])
+        who, n_poly = assign_cells(cells, by_sample)
         samples = pd.DataFrame(dict(sample_id=np.where(who == None, "", who).astype(str), n_polygons=n_poly))   # noqa: E711
-        if len(names) > 1:                # one sample = the whole slide: no split, the slide archive is the sample
-            sample_polys = dict(zip(names, geoms))
+        if len(by_sample) > 1:            # one sample = the whole slide: no split, the slide archive is the sample
+            sample_polys = by_sample
         else:
-            log.info("one sample polygon: sample_id is set, no per-sample archives")
+            log.info("one sample: sample_id is set, no per-sample archives")
     t = cell_table(cells, sc2, sn2, fc, fn, shifts, per, changed, txc, parts, px_um, p, samples)
     t.to_parquet(tab_dir / "cells.parquet")
     t[t.shift_applied & (t.anchor_shift_um > 0)].to_parquet(tab_dir / "shifted_cells.parquet")

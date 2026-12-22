@@ -2,7 +2,7 @@
 
 Generated from `slidereg <command> -h`. One workflow for H&E and CODEX: `register-nuclei` (affine -> coarse B-spline -> fine
 B-spline) -> `export-final` (cell refinement and export), see [workflow.md](workflow.md). `export-explorer` turns an archive
-into a Xenium Explorer folder ([explorer.md](explorer.md)). `qc-images`, `unpack` and `presets` are tools.
+into a Xenium Explorer folder ([explorer.md](explorer.md)). `segment-tissues`, `edit-tissues`, `map-tissues`, `qc-images`, `unpack` and `presets` are tools.
 `--workers N` sets the thread count (default: the scheduler allocation, else all visible cores). `-v` before the command gives debug logging.
 
 ## `slidereg register-nuclei`
@@ -15,7 +15,8 @@ usage: slidereg register-nuclei [-h] [--workers N] --fixed FIXED
                                 [--moving-kind {xenium,qptiff,tiff}]
                                 [--moving-channel MOVING_CHANNEL]
                                 [--moving-px-um MOVING_PX_UM] --out OUT
-                                [--geojson GEOJSON] [--no-crop]
+                                [--geojson GEOJSON] [--mapping MAPPING]
+                                [--allow-unverified] [--no-crop]
                                 [--modality {he,codex}]
                                 [--affine-dir AFFINE_DIR]
                                 [--cache-dir CACHE_DIR]
@@ -54,6 +55,10 @@ options:
   --out OUT             output dir (usable as --transform by every command)
   --geojson GEOJSON     sample polygons: affine per sample, then stitched
                         (optional)
+  --mapping MAPPING     CSV with the columns piece and sample_id: names the
+                        polygons of --geojson by sample (docs/mapping.md)
+  --allow-unverified    accept a --mapping with rows marked 'check' that
+                        nobody has verified
   --no-crop             ignore --geojson: the whole slide is one sample
   --modality {he,codex}
                         default: H&E for a colour target, CODEX (DAPI vs DAPI)
@@ -91,6 +96,7 @@ usage: slidereg export-final [-h] [--workers N] --xenium XENIUM --target
                              [--area-flag AREA_FLAG]
                              [--contrast-fail-quantile CONTRAST_FAIL_QUANTILE]
                              [--samples-geojson SAMPLES_GEOJSON]
+                             [--mapping MAPPING] [--allow-unverified]
                              [--in-px-um IN_PX_UM] [--margin-um MARGIN_UM]
                              [--no-archive]
 
@@ -125,6 +131,11 @@ options:
   --samples-geojson SAMPLES_GEOJSON
                         sample polygons: one <slide>__<sample>.zarr.tar.gz per
                         polygon
+  --mapping MAPPING     CSV with the columns piece and sample_id: names the
+                        polygons of --samples-geojson by sample
+                        (docs/mapping.md)
+  --allow-unverified    accept a --mapping with rows marked 'check' that
+                        nobody has verified
   --in-px-um IN_PX_UM   um per unit of the polygon coordinates (Xenium px)
   --margin-um MARGIN_UM
                         margin around each sample polygon (target um)
@@ -164,6 +175,107 @@ options:
   --no-transcripts      skip transcripts.zarr.zip (faster, smaller)
 ```
 
+## `slidereg segment-tissues`
+
+See [tissues.md](tissues.md).
+
+```
+usage: slidereg segment-tissues [-h] [--workers N] [--out OUT]
+                                [--margin-um MARGIN_UM]
+                                [--min-area-um2 MIN_AREA_UM2]
+                                [--max-hole-um2 MAX_HOLE_UM2]
+                                [--threshold THRESHOLD] [--figure FIGURE]
+                                tiff
+
+positional arguments:
+  tiff                  morphology TIFF or OME-TIFF (2D or z-stack); only this
+                        file is read
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --out OUT
+  --margin-um MARGIN_UM
+  --min-area-um2 MIN_AREA_UM2
+                        smaller fragments join the piece within 20 um of them,
+                        or are ignored
+  --max-hole-um2 MAX_HOLE_UM2
+                        fill internal gaps up to this size
+  --threshold THRESHOLD
+                        tissue threshold in image counts (default: from the
+                        background)
+  --figure FIGURE       also write a PNG of the slide with the numbered
+                        outlines
+```
+
+## `slidereg edit-tissues`
+
+See [tissues.md](tissues.md#correcting-the-result-slidereg-edit-tissues).
+
+```
+usage: slidereg edit-tissues [-h] [--workers N] [--tiff TIFF]
+                             [--split ID=N [ID=N ...]]
+                             [--merge ID,ID [ID,ID ...]] [--out OUT]
+                             [--min-area-um2 MIN_AREA_UM2] [--figure FIGURE]
+                             [--keep-ids]
+                             geojson
+
+positional arguments:
+  geojson
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --tiff TIFF           the morphology TIFF (needed for --split)
+  --split ID=N [ID=N ...]
+                        piece and number of tissues in it: 003=2
+  --merge ID,ID [ID,ID ...]
+                        pieces to merge, one group each: 010,011
+  --out OUT             default: <input>_edited.geojson
+  --min-area-um2 MIN_AREA_UM2
+                        smallest part a cut may leave
+  --figure FIGURE       also write a PNG of the slide with the numbered
+                        outlines (needs --tiff)
+  --keep-ids            do not number all pieces again (parts: 003-1, 003-2)
+```
+
+## `slidereg map-tissues`
+
+See [mapping.md](mapping.md).
+
+```
+usage: slidereg map-tissues [-h] [--workers N] --tiff TIFF [--drawing DRAWING]
+                            --out OUT [--sample-ids SAMPLE_IDS]
+                            [--readers READERS] [--model MODEL] [--no-run]
+                            geojson
+
+positional arguments:
+  geojson               the corrected tissues.geojson
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --tiff TIFF           the morphology TIFF
+  --drawing DRAWING     photo or scan of the hand drawing (png, jpg, tiff)
+  --out OUT             folder for mapping.csv, mapping_review.png and the
+                        input of the readers
+  --sample-ids SAMPLE_IDS
+                        text file with the sample ids expected on the slide,
+                        one per line
+  --readers READERS     independent AI readings (Claude Code CLI; the images
+                        are sent to that service)
+  --model MODEL         model of the readers (default: that of the Claude Code
+                        CLI)
+  --no-run              start no reader: write the images and PROMPT.md, and
+                        use the answers saved in OUT/readings/*.json
+```
+
 ## `slidereg qc-images`
 
 ```
@@ -174,7 +286,8 @@ usage: slidereg qc-images [-h] [--workers N] --fixed FIXED
                           [--moving-kind {xenium,qptiff,tiff}]
                           [--moving-channel MOVING_CHANNEL]
                           [--moving-px-um MOVING_PX_UM] --transform TRANSFORM
-                          --geojson GEOJSON --out-dir OUT_DIR
+                          --geojson GEOJSON [--mapping MAPPING]
+                          [--allow-unverified] --out-dir OUT_DIR
                           [--size-um SIZE_UM]
                           [--n-outline-panels N_OUTLINE_PANELS] [--n-qc N_QC]
                           [--cases [CASES ...]] [--in-px-um IN_PX_UM]
@@ -207,6 +320,10 @@ options:
                         TIFFs)
   --transform TRANSFORM
   --geojson GEOJSON     sample polygons (one overlay per polygon)
+  --mapping MAPPING     CSV with the columns piece and sample_id: names the
+                        polygons of --geojson by sample (docs/mapping.md)
+  --allow-unverified    accept a --mapping with rows marked 'check' that
+                        nobody has verified
   --out-dir OUT_DIR
   --size-um SIZE_UM
   --n-outline-panels N_OUTLINE_PANELS

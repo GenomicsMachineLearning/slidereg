@@ -39,6 +39,9 @@ The path is the same for every slide. Only the two ends differ.
 | several samples on the slide | add `--geojson samples.geojson`: one affine per sample polygon, stitched | not needed |
 | samples in the export | `--samples-geojson samples.geojson`: a `sample_id` per cell and one archive per polygon (one polygon = no split) | same |
 
+No sample polygons yet? [mapping.md](mapping.md) makes them from the morphology image and names them with a mapping file
+(`--mapping`).
+
 The modality is taken from the target (colour image = H&E, fluorescence = CODEX); `--modality` overrides it.
 
 **At the end: signal aggregation**

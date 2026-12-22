@@ -41,6 +41,27 @@ def _shapes(geojson, in_px_um):
     return names, geoms
 
 
+def sample_polygons(geojson, in_px_um=XENIUM_PX_UM):
+    """{sample: geometry in um}; the polygons of a sample that has several are united."""
+    import shapely
+
+    parts = {}
+    for name, g in zip(*_shapes(geojson, in_px_um)):
+        parts.setdefault(name, []).append(g)
+    return {k: v[0] if len(v) == 1 else shapely.union_all(v) for k, v in parts.items()}
+
+
+def single_polygons(geojson, in_px_um=XENIUM_PX_UM):
+    """{unique name: one Polygon in um}: the polygons of a sample that has several are <sample>_part1, _part2, ..."""
+    import shapely
+
+    out = {}
+    for name, g in sample_polygons(geojson, in_px_um).items():
+        parts = shapely.get_parts(g)
+        out.update({name: g} if g.geom_type == "Polygon" else {f"{name}_part{i}": p for i, p in enumerate(parts, 1)})
+    return out
+
+
 def assign_cells(cells, polys_by_name):
     """sample id (first polygon containing the centroid; None if none) and the number of polygons that
     contain it, for every row of ``cells`` (x_centroid, y_centroid in um)."""
