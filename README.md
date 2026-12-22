@@ -45,6 +45,8 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 | `register-nuclei` | affine -> coarse B-spline -> fine B-spline, checked on held-out nuclei; `reg/stage2` is the input of `export-final` |
 | `export-final` | cell refinement, masks, polygons, transcripts, cell table, QC, `.zarr.tar.gz` per slide and per sample, `REPORT.html` |
 | `export-explorer` | an `export-final` archive as a Xenium Explorer folder: Xenium DAPI (+ CODEX channels) as the morphology, the H&E on the same grid (*Add image* > "Yes, skip alignment", no alignment file), cells, counts, transcripts, cell groupings (`--annotation`) |
+| `segment-tissues` | outline and number the tissue pieces of a Xenium morphology TIFF as GeoJSON polygons, to review in Xenium Explorer |
+| `edit-tissues` | correct those polygons: cut one that holds N tissues, merge several |
 | `unpack` | extract a `.zarr.tar.gz` once into `$TMPDIR` and print the path (`slidereg.open_zarr_targz` in Python) |
 | `qc-images` | cell-level QC pictures: nucleus overlay per sample, cell outlines on the target |
 | `presets` | list the affine recipes |
@@ -60,6 +62,7 @@ window-shift statistics are shown in [docs/qc.md](docs/qc.md).
 | [Cell anchor](docs/cell-anchor.md) | per-cell translations, the gate and the null control |
 | [Final export](docs/final-export.md) | `export-final`: relaxation, outputs, cell-table columns, reading an archive |
 | [Xenium Explorer](docs/explorer.md) | `export-explorer`: opening an archive in Xenium Explorer, the files, loading the H&E |
+| [Tissue pieces](docs/tissues.md) | `segment-tissues`: polygons per tissue piece from one TIFF, review flags, limits |
 | [CLI reference](docs/cli.md) | every command and option |
 | [Conventions](docs/conventions.md) | coordinates, label ids, file contents |
 

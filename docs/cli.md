@@ -2,7 +2,7 @@
 
 Generated from `slidereg <command> -h`. One workflow for H&E and CODEX: `register-nuclei` (affine -> coarse B-spline -> fine
 B-spline) -> `export-final` (cell refinement and export), see [workflow.md](workflow.md). `export-explorer` turns an archive
-into a Xenium Explorer folder ([explorer.md](explorer.md)). `qc-images`, `unpack` and `presets` are tools.
+into a Xenium Explorer folder ([explorer.md](explorer.md)). `segment-tissues`, `edit-tissues`, `qc-images`, `unpack` and `presets` are tools.
 `--workers N` sets the thread count (default: the scheduler allocation, else all visible cores). `-v` before the command gives debug logging.
 
 ## `slidereg register-nuclei`
@@ -162,6 +162,69 @@ options:
                         more than one value
   --run-name RUN_NAME   name shown in the Explorer (default: slide__sample)
   --no-transcripts      skip transcripts.zarr.zip (faster, smaller)
+```
+
+## `slidereg segment-tissues`
+
+See [tissues.md](tissues.md).
+
+```
+usage: slidereg segment-tissues [-h] [--workers N] [--out OUT]
+                                [--margin-um MARGIN_UM]
+                                [--min-area-um2 MIN_AREA_UM2]
+                                [--max-hole-um2 MAX_HOLE_UM2]
+                                [--threshold THRESHOLD]
+                                tiff
+
+positional arguments:
+  tiff                  morphology TIFF or OME-TIFF (2D or z-stack); only this
+                        file is read
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --out OUT
+  --margin-um MARGIN_UM
+  --min-area-um2 MIN_AREA_UM2
+                        smaller fragments join the piece within 20 um of them,
+                        or are ignored
+  --max-hole-um2 MAX_HOLE_UM2
+                        fill internal gaps up to this size
+  --threshold THRESHOLD
+                        tissue threshold in image counts (default: from the
+                        background)
+```
+
+## `slidereg edit-tissues`
+
+See [tissues.md](tissues.md#correcting-the-result-slidereg-edit-tissues).
+
+```
+usage: slidereg edit-tissues [-h] [--workers N] [--tiff TIFF]
+                             [--split ID=N [ID=N ...]]
+                             [--merge ID,ID [ID,ID ...]] [--out OUT]
+                             [--min-area-um2 MIN_AREA_UM2] [--keep-ids]
+                             geojson
+
+positional arguments:
+  geojson
+
+options:
+  -h, --help            show this help message and exit
+  --workers N           threads to use (default: SLURM_CPUS_PER_TASK, else
+                        PBS_CPUS, else all visible cores). Sets elastix's
+                        thread count and the thread pools.
+  --tiff TIFF           the morphology TIFF (needed for --split)
+  --split ID=N [ID=N ...]
+                        piece and number of tissues in it: 003=2
+  --merge ID,ID [ID,ID ...]
+                        pieces to merge, one group each: 010,011
+  --out OUT             default: <input>_edited.geojson
+  --min-area-um2 MIN_AREA_UM2
+                        smallest part a cut may leave
+  --keep-ids            do not number all pieces again (parts: 003-1, 003-2)
 ```
 
 ## `slidereg qc-images`

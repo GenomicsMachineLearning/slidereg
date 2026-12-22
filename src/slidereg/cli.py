@@ -7,7 +7,8 @@ One workflow, for H&E and CODEX targets:
 
     export-explorer   an export-final archive as a Xenium Explorer folder (H&E on the same grid, no alignment file)
 
-Tools: qc-images (cell-level QC pictures) | unpack (extract a .zarr.tar.gz) | presets
+Tools: segment-tissues (tissue pieces of a morphology TIFF as GeoJSON, for --geojson) | edit-tissues (cut or merge
+those pieces) | qc-images (cell-level QC pictures) | unpack (extract a .zarr.tar.gz) | presets
 """
 from __future__ import annotations
 
@@ -109,6 +110,26 @@ def build_parser():
     xe.add_argument("--run-name", help="name shown in the Explorer (default: slide__sample)")
     xe.add_argument("--no-transcripts", action="store_true", help="skip transcripts.zarr.zip (faster, smaller)")
 
+    ts = sub.add_parser("segment-tissues", help="outline and number the tissue pieces of one Xenium morphology TIFF as "
+                        "GeoJSON polygons, for review in Xenium Explorer (docs/tissues.md)", parents=W)
+    ts.add_argument("tiff", help="morphology TIFF or OME-TIFF (2D or z-stack); only this file is read")
+    ts.add_argument("--out", default="tissues.geojson")
+    ts.add_argument("--margin-um", type=float, default=20.0)
+    ts.add_argument("--min-area-um2", type=float, default=250000.0, help="smaller fragments join the piece "
+                    "within 20 um of them, or are ignored")
+    ts.add_argument("--max-hole-um2", type=float, default=250000.0, help="fill internal gaps up to this size")
+    ts.add_argument("--threshold", type=float, help="tissue threshold in image counts (default: from the background)")
+
+    et = sub.add_parser("edit-tissues", help="correct a tissues.geojson: cut a polygon that holds N tissues, merge "
+                        "polygons (docs/tissues.md)", parents=W)
+    et.add_argument("geojson")
+    et.add_argument("--tiff", help="the morphology TIFF (needed for --split)")
+    et.add_argument("--split", nargs="+", default=[], metavar="ID=N", help="piece and number of tissues in it: 003=2")
+    et.add_argument("--merge", nargs="+", default=[], metavar="ID,ID", help="pieces to merge, one group each: 010,011")
+    et.add_argument("--out", help="default: <input>_edited.geojson")
+    et.add_argument("--min-area-um2", type=float, default=250000.0, help="smallest part a cut may leave")
+    et.add_argument("--keep-ids", action="store_true", help="do not number all pieces again (parts: 003-1, 003-2)")
+
     qi = sub.add_parser("qc-images", help="cell-level QC pictures: nuclei overlay per case, and "
                         "Xenium cell outlines on H&E and DAPI", parents=W)
     _add_image_args(qi, "fixed")
@@ -166,6 +187,25 @@ def _cmd_export_explorer(a):
     summary = export_explorer(a.source, a.out, cells=a.cells, annotation=a.annotation, groupings=a.groupings,
                               run_name=a.run_name, transcripts=not a.no_transcripts, workers=a.workers)
     print(json.dumps(summary, indent=1))
+
+
+def _cmd_segment_tissues(a):
+    from .tissues import segment_tissues
+
+    fc = segment_tissues(a.tiff, a.out, a.margin_um, a.min_area_um2, a.max_hole_um2, a.threshold, a.workers)
+    pieces = {f["properties"]["name"]: f["properties"]["review"] for f in fc["features"]}
+    print(json.dumps(dict(out=a.out, pieces=len(pieces), review=[n for n, r in pieces.items() if r]), indent=1))
+
+
+def _cmd_edit_tissues(a):
+    from .tissues import edit_tissues
+
+    if bad := [s for s in a.split if not s.partition("=")[2].isdigit()]:
+        sys.exit(f"--split takes ID=N, got {' '.join(bad)}")
+    fc = edit_tissues(a.geojson, a.tiff, dict(s.split("=") for s in a.split), [g.split(",") for g in a.merge], a.out,
+                      a.min_area_um2, not a.keep_ids, a.workers)
+    pieces = {f["properties"]["name"]: f["properties"].get("review") for f in fc["features"]}
+    print(json.dumps(dict(pieces=len(pieces), review=[n for n, r in pieces.items() if r]), indent=1))
 
 
 def _cmd_qc_images(a):
@@ -240,7 +280,8 @@ def main(argv=None):
         n = set_workers(a.workers)          # also sets elastix's thread count
         logging.info("using %d threads (%s)", n, "--workers" if a.workers else "scheduler allocation or all visible cores")
     {"register-nuclei": _cmd_register_nuclei, "export-final": _cmd_export_final,
-     "export-explorer": _cmd_export_explorer, "qc-images": _cmd_qc_images,
+     "export-explorer": _cmd_export_explorer, "qc-images": _cmd_qc_images, "segment-tissues": _cmd_segment_tissues,
+     "edit-tissues": _cmd_edit_tissues,
      "unpack": _cmd_unpack, "presets": _cmd_presets}[a.cmd](a)
 
 
