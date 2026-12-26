@@ -2,7 +2,7 @@
 
 Input : an export-final output folder (figures/*.png, qc/window_qc.csv, qc/refinement_qc.json)
 Output: docs/figures/qc_*.jpg (downsized copies and one window-QC plot)
-Run   : python docs/figures/make_qc_gallery.py FINAL_DIR   (example run: HE_Xenium3-1)
+Run   : python docs/figures/make_qc_gallery.py FINAL_DIR   (example run: an H&E slide with 20 samples)
 """
 import sys
 from pathlib import Path
@@ -24,13 +24,13 @@ def save_jpg(name, box=None, max_width=1600):
         w, h = image.size
         image = image.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)))
     image.thumbnail((max_width, 4000))
-    image.save(out_dir / (name if name.startswith("qc_") else f"qc_{name}") .with_suffix(".jpg"), quality=85)
+    image.save(out_dir / f"qc_{name.removeprefix('qc_')}.jpg", quality=85)
 
 
 save_jpg("overview", box=(0.0, 0.0, 1.0, 1.0))
-save_jpg("roi_panels", box=(0.0, 0.0, 1.0, 0.5))          # first 4 of the 8 ROIs
+save_jpg("roi_panels", box=(0.0, 0.0, 1.0, 0.512))        # first 4 of the 8 ROIs
 save_jpg("qc_nuclei_by_sample", max_width=1400)
-save_jpg("qc_cell_outlines", box=(0.0, 0.0, 1.0, 0.5), max_width=700)  # first 3 of 6 panels
+save_jpg("qc_cell_outlines", box=(0.0, 0.0, 1.0, 0.504), max_width=700)  # first 3 of 6 panels
 
 # Window QC: residual shift between Xenium DAPI and the target nuclear channel in 800 random 60 um windows
 windows = pd.read_csv(final_dir / "qc" / "window_qc.csv")

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 372" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Images go into register, its folder into the export commands">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5b6070"/></marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="370" rx="14" fill="#ffffff" stroke="#d9dce5"/>
+  <g font-size="12" fill="#5b6070" text-anchor="middle">
+    <text x="105" y="30">your images</text><text x="318" y="30">one command</text><text x="531" y="30">its folder</text><text x="792" y="30">what you want from it</text>
+  </g>
+  <g stroke-width="2">
+    <rect x="25" y="48" width="160" height="56" rx="9" fill="#e9effc" stroke="#4c78d8"/>
+    <rect x="25" y="122" width="160" height="56" rx="9" fill="#fce9f2" stroke="#e0569b"/>
+    <rect x="25" y="196" width="160" height="56" rx="9" fill="#e4f5f1" stroke="#1fa187"/>
+    <rect x="25" y="270" width="160" height="56" rx="9" fill="#f5f6f9" stroke="#a6abba" stroke-dasharray="6 5"/>
+    <rect x="236" y="130" width="164" height="114" rx="9" fill="#2b2f55" stroke="#2b2f55"/>
+    <rect x="452" y="130" width="158" height="114" rx="9" fill="#f5f6f9" stroke="#5b6070"/>
+    <rect x="662" y="48" width="260" height="112" rx="9" fill="#fff8e6" stroke="#d99a1c"/>
+    <rect x="662" y="196" width="260" height="56" rx="9" fill="#fff8e6" stroke="#d99a1c"/>
+    <rect x="662" y="270" width="260" height="56" rx="9" fill="#f5f6f9" stroke="#a6abba"/>
+  </g>
+  <g fill="#1d2033" font-size="15" font-weight="bold" text-anchor="middle">
+    <text x="105" y="73">Xenium run</text><text x="105" y="147">H&amp;E</text><text x="105" y="221">CODEX image</text><text x="105" y="295">more images</text>
+    <text x="318" y="164" fill="#ffffff">register</text>
+    <text x="531" y="164">registration</text>
+    <text x="792" y="73">export-final</text><text x="792" y="221">export-images</text><text x="792" y="295">Python</text>
+  </g>
+  <g fill="#3c4154" font-size="12" text-anchor="middle">
+    <text x="105" y="92">cells, transcripts, stains</text><text x="105" y="166">TIFF, SVS</text><text x="105" y="240">qptiff, OME-TIFF</text><text x="105" y="314">with a nuclear stain</text>
+    <g fill="#dfe3f5"><text x="318" y="188">name the fixed image</text><text x="318" y="206">affine, two B-splines</text><text x="318" y="224">check of every image</text></g>
+    <text x="531" y="188">one transform per image</text><text x="531" y="206">between any two images</text><text x="531" y="224">good / check / failed</text>
+    <text x="792" y="94">cells, genes, transcripts, protein per cell</text><text x="792" y="112">Xenium stains and further images</text><text x="792" y="130">report, one archive per sample</text><text x="792" y="148">then export-explorer: Xenium Explorer</text>
+    <text x="792" y="240">the registered images as OME-TIFF</text>
+    <text x="792" y="314">move points and polygons yourself</text>
+  </g>
+  <g fill="none" stroke="#5b6070" stroke-width="2" marker-end="url(#a)">
+    <path d="M187 76 C216 76 210 160 233 164"/><path d="M187 150 C208 150 212 178 233 180"/><path d="M187 224 C208 224 212 200 233 196"/><path d="M187 298 C216 298 210 216 233 212"/>
+    <path d="M402 187 H449"/>
+    <path d="M612 170 C640 168 634 106 659 104"/><path d="M612 192 C638 194 636 222 659 224"/><path d="M612 214 C640 218 634 296 659 298"/>
+  </g>
+  <text x="480" y="352" font-size="12" fill="#5b6070" text-anchor="middle">Optional before register: segment-tissues, edit-tissues and map-tissues outline and name the samples on a slide.</text>
+</svg>

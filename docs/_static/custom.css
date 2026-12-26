@@ -1,0 +1,3 @@
+/* wide tables scroll instead of being squeezed; figures stay within the page */
+.content table { display: block; overflow-x: auto; }
+.content img { max-width: 100%; }

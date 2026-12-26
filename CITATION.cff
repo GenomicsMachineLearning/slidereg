@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use slidereg, please cite it as below.
+title: slidereg
+abstract: >-
+  Registration of whole-slide images of one tissue section (Xenium, CODEX, H&E and other images with a nuclear stain)
+  nucleus by nucleus, and export of cells, transcripts and protein on one pixel grid.
+type: software
+authors:
+  - name: slidereg authors
+version: 0.4.0
+license: MIT
+repository-code: https://github.com/YibiChen/slidereg

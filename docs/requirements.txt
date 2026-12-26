@@ -1,0 +1,5 @@
+# Build the documentation: pip install -r docs/requirements.txt
+sphinx>=8,<10
+myst-parser>=4,<6
+furo>=2025.9
+sphinx-copybutton>=0.5

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="slidereg: three slides aligned on one nucleus">
+  <g fill-opacity="0.18" stroke-width="7" stroke-linejoin="round">
+    <rect x="42" y="42" width="116" height="116" rx="14" transform="rotate(-24 100 100)" fill="#e0569b" stroke="#e0569b"/>
+    <rect x="42" y="42" width="116" height="116" rx="14" transform="rotate(24 100 100)" fill="#1fa187" stroke="#1fa187"/>
+    <rect x="42" y="42" width="116" height="116" rx="14" fill="#4c78d8" stroke="#4c78d8"/>
+  </g>
+  <path d="M66 99 C64 76 84 62 104 65 C126 68 139 84 136 104 C133 125 116 138 96 135 C78 132 67 118 66 99 Z" fill="#ffffff" stroke="#2b2f55" stroke-width="6"/>
+  <ellipse cx="102" cy="100" rx="19" ry="16" transform="rotate(-20 102 100)" fill="#2b2f55"/>
+</svg>

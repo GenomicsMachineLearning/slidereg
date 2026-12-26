@@ -1,23 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "slidereg"
-version = "0.3.0"
-description = "Nucleus-level registration of Xenium, CODEX and H&E whole-slide images and the final registered SpatialData export"
+dynamic = ["version"]
+description = "Register whole-slide images of one tissue section (Xenium, H&E, CODEX, any TIFF) nucleus by nucleus and export cells, transcripts and protein on one pixel grid"
 readme = "README.md"
-requires-python = ">=3.10"
-license = { text = "MIT" }
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["spatial transcriptomics", "Xenium", "CODEX", "H&E", "image registration", "SpatialData"]
 dependencies = [
     "itk-elastix>=0.25",
     "numpy>=1.26",
     "scipy>=1.11",
     "scikit-image>=0.22",
-    "tifffile>=2024.1",
+    "tifffile>=2025.5.21",
     "imagecodecs",
     "zarr>=3.0",
-    "pandas>=2.0",
+    "dask[array]",
+    "pandas>=2.1",
     "pyarrow",
     "shapely>=2.0",
     "geopandas>=0.14",
@@ -33,6 +36,11 @@ final = ["spatialdata>=0.4", "anndata", "scanpy", "h5py", "rasterio>=1.3", "mark
 # export-explorer (Xenium Explorer files are written with sopa.io.explorer)
 explorer = ["spatialdata>=0.4", "anndata", "sopa>=2.0"]
 
+[project.urls]
+Homepage = "https://github.com/YibiChen/slidereg"
+Documentation = "https://github.com/YibiChen/slidereg/blob/master/docs/index.md"
+Issues = "https://github.com/YibiChen/slidereg/issues"
+
 [project.scripts]
 slidereg = "slidereg.cli:main"
 
@@ -40,10 +48,14 @@ slidereg = "slidereg.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-slidereg = ["prompts/*.md"]
+slidereg = ["tissue/prompts/*.md"]
+
+[tool.setuptools.dynamic]
+version = { attr = "slidereg._version.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: takes more than about ten seconds (leave out with -m 'not slow')"]
 filterwarnings = ["ignore:builtin type.*has no __module__ attribute",
                   "ignore:Could not determine RMS error:UserWarning",  # phase correlation on tiny synthetic images
                   "ignore:Data has no positive values:UserWarning"]

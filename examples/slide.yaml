@@ -1,0 +1,11 @@
+# Settings of one slide: slidereg register --config slide.yaml
+# Paths count from the folder of this file. All keys: docs/reference/config.md
+images:
+  xenium: /path/to/xenium_output_dir
+  he:
+    path: /path/to/he_scan.tif
+    px_um: 0.25                 # um per pixel; leave it out when the file states it
+  codex: /path/to/codex_scan.qptiff
+fixed: he                       # the image that stays
+out: registration
+# samples: /path/to/samples.geojson       # sample polygons in pixels of the Xenium run, when tissue pieces lie apart

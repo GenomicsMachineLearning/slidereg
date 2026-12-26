@@ -11,3 +11,4 @@ dist/
 *.nii.gz
 *.h5
 .ipynb_checkpoints/
+docs/_build/
